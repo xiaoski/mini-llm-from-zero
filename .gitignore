@@ -1,4 +1,5 @@
-dataset
 /.cache
 __pycache__
 uv.lock
+dataset/*
+!dataset/README.md
