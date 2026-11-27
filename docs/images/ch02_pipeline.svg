@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 270" width="980" height="270">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 15px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .label { font: 600 13px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #1e293b; }
+      .sub { font: 400 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+      .mono { font: 600 11.5px 'JetBrains Mono', 'Consolas', monospace; fill: #0f172a; }
+      .badge-text { font: 600 11px 'JetBrains Mono', 'Consolas', monospace; fill: #ffffff; }
+      .box-raw { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; rx: 10; }
+      .box-tok { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.6; rx: 10; }
+      .box-emb { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.8; rx: 10; }
+      .box-pos { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.6; rx: 10; }
+      .box-next { fill: #fff7ed; stroke: #f97316; stroke-width: 1.5; stroke-dasharray: 5 3; rx: 10; }
+      .arrow { stroke: #64748b; stroke-width: 1.8; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#64748b" />
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="270" rx="14" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="title" x="28" y="34">第 2 章数据流：从离散 Token ID 到连续输入特征张量 (B, L, D)</text>
+
+  <!-- Step 1: Raw Text -->
+  <rect class="box-raw" x="24" y="64" width="152" height="122"/>
+  <text class="label" x="100" y="92" text-anchor="middle">1. 原始文本</text>
+  <text class="sub" x="100" y="116" text-anchor="middle">样本 0: 老虎是凶猛的...</text>
+  <text class="sub" x="100" y="136" text-anchor="middle">样本 1: 你好，LLM!</text>
+  <rect x="52" y="152" width="96" height="22" rx="11" fill="#64748b"/>
+  <text class="badge-text" x="100" y="167" text-anchor="middle">B = 2 条不等长</text>
+
+  <line class="arrow" x1="176" y1="125" x2="206" y2="125"/>
+
+  <!-- Step 2: Tokenizer + Padding -->
+  <rect class="box-tok" x="210" y="64" width="174" height="122"/>
+  <text class="label" x="297" y="90" text-anchor="middle">2. BPE 分词 + Padding</text>
+  <text class="sub" x="297" y="110" text-anchor="middle">model/bpe_6400.json</text>
+  <text class="mono" x="297" y="130" text-anchor="middle">[258, 1387, ..., 259]</text>
+  <text class="mono" x="297" y="146" text-anchor="middle">[258, 2143, ..., 256]</text>
+  <rect x="234" y="155" width="126" height="22" rx="11" fill="#2563eb"/>
+  <text class="badge-text" x="297" y="170" text-anchor="middle">IDs: (B=2, L=13)</text>
+
+  <line class="arrow" x1="384" y1="125" x2="414" y2="125"/>
+
+  <!-- Step 3: Token Embedding -->
+  <rect class="box-emb" x="418" y="56" width="186" height="138"/>
+  <text class="label" x="511" y="84" text-anchor="middle">3. Token Embedding</text>
+  <text class="sub" x="511" y="105" text-anchor="middle">可学习查表矩阵 W</text>
+  <text class="mono" x="511" y="125" text-anchor="middle">W: (V=6400, D=512)</text>
+  <text class="sub" x="511" y="145" text-anchor="middle">padding_idx = 256 (全 0)</text>
+  <rect x="434" y="159" width="154" height="22" rx="11" fill="#4f46e5"/>
+  <text class="badge-text" x="511" y="174" text-anchor="middle">X: (B=2, L=13, D=512)</text>
+
+  <line class="arrow" x1="604" y1="125" x2="634" y2="125"/>
+
+  <!-- Step 4: Positional Encoding -->
+  <rect class="box-pos" x="638" y="64" width="166" height="122"/>
+  <text class="label" x="721" y="90" text-anchor="middle">4. 位置编码 (+Pos)</text>
+  <text class="sub" x="721" y="112" text-anchor="middle">逐元素相加注入语序</text>
+  <text class="mono" x="721" y="132" text-anchor="middle">X + P[:L]</text>
+  <rect x="653" y="152" width="136" height="22" rx="11" fill="#059669"/>
+  <text class="badge-text" x="721" y="167" text-anchor="middle">(B=2, L=13, D=512)</text>
+
+  <line class="arrow" x1="804" y1="125" x2="834" y2="125"/>
+
+  <!-- Step 5: Self-Attention -->
+  <rect class="box-next" x="838" y="76" width="118" height="98"/>
+  <text class="label" x="897" y="108" text-anchor="middle">第 3 章</text>
+  <text class="label" x="897" y="130" text-anchor="middle">Self-Attention</text>
+  <text class="sub" x="897" y="152" text-anchor="middle">上下文交互</text>
+
+  <!-- Bottom legend -->
+  <rect x="24" y="214" width="932" height="36" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text class="sub" x="42" y="237">
+    维度约定：  B = Batch Size (样本数)    |    L = Sequence Length (序列长度)    |    V = Vocab Size (词表大小 6,400)    |    D = d_model (向量维度 512)
+  </text>
+</svg>

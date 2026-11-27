@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 15px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .label { font: 600 13px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #1e293b; }
+      .sub { font: 400 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+      .mono { font: 600 12px 'JetBrains Mono', 'Consolas', monospace; fill: #1e293b; }
+      .mono-hi { font: 700 12px 'JetBrains Mono', 'Consolas', monospace; fill: #ffffff; }
+      .op { font: 700 22px 'Segoe UI', sans-serif; fill: #475569; }
+      .cell { fill: #f1f5f9; stroke: #cbd5e1; stroke-width: 1; }
+      .cell-hi { fill: #4f46e5; stroke: #3730a3; stroke-width: 1.2; }
+      .cell-pad { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 3 2; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="960" height="330" rx="14" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="title" x="28" y="34">数学本质：One-Hot 矩阵乘法  ≡  按 Token ID 直接取行（Row Lookup）</text>
+  <text class="sub" x="28" y="55">以 bpe_6400.json 中 Token "你好"（ID = 2143）为例：其余 6,399 个 0 全部相乘归零，结果精确等于权重矩阵 W 的第 2143 行</text>
+
+  <!-- One-Hot vector -->
+  <text class="label" x="140" y="130" text-anchor="middle">One-Hot 向量 (1 × 6400)</text>
+  <rect class="cell" x="28" y="146" width="34" height="34" rx="4"/>
+  <text class="mono" x="45" y="168" text-anchor="middle">0</text>
+  <rect class="cell" x="64" y="146" width="34" height="34" rx="4"/>
+  <text class="mono" x="81" y="168" text-anchor="middle">0</text>
+  <rect class="cell-pad" x="100" y="146" width="34" height="34" rx="4"/>
+  <text class="mono" x="117" y="168" text-anchor="middle">…</text>
+  <rect class="cell-hi" x="136" y="146" width="40" height="34" rx="4"/>
+  <text class="mono-hi" x="156" y="168" text-anchor="middle">1</text>
+  <rect class="cell-pad" x="178" y="146" width="34" height="34" rx="4"/>
+  <text class="mono" x="195" y="168" text-anchor="middle">…</text>
+  <rect class="cell" x="214" y="146" width="34" height="34" rx="4"/>
+  <text class="mono" x="231" y="168" text-anchor="middle">0</text>
+  <text class="sub" x="156" y="200" text-anchor="middle" fill="#4f46e5" font-weight="600">↑ 第 2143 列</text>
+
+  <!-- Multiply symbol -->
+  <text class="op" x="276" y="170" text-anchor="middle">×</text>
+
+  <!-- Weight Matrix W -->
+  <text class="label" x="460" y="88" text-anchor="middle">可学习权重矩阵 W (V=6400 × D=512)</text>
+
+  <!-- Row 0 -->
+  <text class="sub" x="352" y="118" text-anchor="end">row 0</text>
+  <rect class="cell" x="362" y="100" width="210" height="26" rx="4"/>
+  <text class="mono" x="467" y="117" text-anchor="middle">w[0,0]   w[0,1]   …   w[0,511]</text>
+
+  <!-- Row 256 (<pad>) -->
+  <text class="sub" x="352" y="148" text-anchor="end">row 256</text>
+  <rect class="cell-pad" x="362" y="130" width="210" height="26" rx="4"/>
+  <text class="sub" x="467" y="147" text-anchor="middle">0.00     0.00     …     0.00  (&lt;pad&gt;)</text>
+
+  <!-- Ellipsis -->
+  <text class="mono" x="467" y="172" text-anchor="middle">⋮</text>
+
+  <!-- Row 2143 Highlighted -->
+  <text class="mono" x="352" y="198" text-anchor="end" fill="#4f46e5">row 2143</text>
+  <rect class="cell-hi" x="362" y="180" width="210" height="30" rx="5"/>
+  <text class="mono-hi" x="467" y="200" text-anchor="middle">w[2143,0]  w[2143,1]  …  w[2143,511]</text>
+
+  <!-- Ellipsis -->
+  <text class="mono" x="467" y="226" text-anchor="middle">⋮</text>
+
+  <!-- Row 6399 -->
+  <text class="sub" x="352" y="252" text-anchor="end">row 6399</text>
+  <rect class="cell" x="362" y="234" width="210" height="26" rx="4"/>
+  <text class="mono" x="467" y="251" text-anchor="middle">w[6399,0]  …  w[6399,511]</text>
+
+  <!-- Equals symbol -->
+  <text class="op" x="606" y="199" text-anchor="middle">=</text>
+
+  <!-- Output vector -->
+  <text class="label" x="782" y="168" text-anchor="middle">输出词向量 W[2143] (1 × 512)</text>
+  <rect class="cell-hi" x="638" y="180" width="288" height="32" rx="6"/>
+  <text class="mono-hi" x="782" y="200" text-anchor="middle">[ w[2143,0],  w[2143,1],  …,  w[2143,511] ]</text>
+  <text class="sub" x="782" y="232" text-anchor="middle">PyTorch 前向：直接按 ID 索引切片 weight[ids]</text>
+  <text class="sub" x="782" y="250" text-anchor="middle">时间复杂度 O(B·L·D)，与词表大小 V 无关</text>
+
+  <!-- Bottom note -->
+  <rect x="28" y="280" width="904" height="34" rx="8" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+  <text class="sub" x="480" y="301" text-anchor="middle" fill="#312e81">
+    反向传播时，梯度仅按本批次出现过的 Token ID 累加回 W 对应行；未出现的词和 &lt;pad&gt; 行梯度为 0。
+  </text>
+</svg>

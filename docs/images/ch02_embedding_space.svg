@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 15px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .sub { font: 400 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+      .cluster-title { font: 700 12.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; }
+      .word { font: 600 12.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .sim { font: 500 11px 'JetBrains Mono', 'Consolas', monospace; fill: #475569; }
+      .vec-arrow { stroke: #4f46e5; stroke-width: 2.2; fill: none; marker-end: url(#arrow-indigo); }
+      .vec-dash { stroke: #94a3b8; stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
+    </style>
+    <marker id="arrow-indigo" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f46e5" />
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="960" height="400" rx="14" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="title" x="28" y="34">128 维词向量空间的语义结构示意图（基于 5% 预训练语料实训结果）</text>
+  <text class="sub" x="28" y="55">左：同类词自发聚簇（附实测余弦相似度）；右：“国家 → 城市”语义偏移方向近乎平行，支撑向量加减类比</text>
+
+  <!-- Left panel: Semantic Clusters -->
+  <rect x="24" y="74" width="465" height="302" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="cluster-title" x="42" y="98" fill="#334155">① 语义聚簇（Top-5 最近邻实测）</text>
+
+  <!-- Animal Cluster -->
+  <ellipse cx="145" cy="175" rx="96" ry="52" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="cluster-title" x="145" y="139" text-anchor="middle" fill="#1d4ed8">动物簇</text>
+  <circle cx="105" cy="172" r="5" fill="#2563eb"/><text class="word" x="114" y="176">猫</text>
+  <circle cx="152" cy="166" r="5" fill="#2563eb"/><text class="word" x="161" y="170">狗</text>
+  <text class="sim" x="130" y="156" text-anchor="middle">0.856</text>
+  <circle cx="110" cy="202" r="4" fill="#3b82f6"/><text class="sub" x="118" y="206">猫咪</text>
+  <circle cx="172" cy="198" r="4" fill="#3b82f6"/><text class="sub" x="180" y="202">兔子 / 鼠</text>
+
+  <!-- Fruit Cluster -->
+  <ellipse cx="368" cy="175" rx="96" ry="52" fill="#ecfdf5" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="cluster-title" x="368" y="139" text-anchor="middle" fill="#047857">水果簇</text>
+  <circle cx="322" cy="174" r="5" fill="#059669"/><text class="word" x="331" y="178">苹果</text>
+  <circle cx="386" cy="168" r="5" fill="#059669"/><text class="word" x="395" y="172">橙子</text>
+  <circle cx="348" cy="204" r="4" fill="#10b981"/><text class="sub" x="356" y="208">香蕉 (0.673)</text>
+
+  <!-- Tech Cluster -->
+  <ellipse cx="145" cy="306" rx="96" ry="48" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="cluster-title" x="145" y="274" text-anchor="middle" fill="#b45309">电子设备簇</text>
+  <circle cx="102" cy="304" r="5" fill="#d97706"/><text class="word" x="111" y="308">电脑</text>
+  <circle cx="164" cy="300" r="5" fill="#d97706"/><text class="word" x="173" y="304">手机</text>
+  <text class="sim" x="142" y="290" text-anchor="middle">0.749</text>
+  <circle cx="114" cy="332" r="4" fill="#f59e0b"/><text class="sub" x="122" y="336">硬件 / 设备</text>
+
+  <!-- Emotion Cluster -->
+  <ellipse cx="368" cy="306" rx="96" ry="48" fill="#fce7f3" stroke="#ec4899" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="cluster-title" x="368" y="274" text-anchor="middle" fill="#be185d">情绪同义簇</text>
+  <circle cx="322" cy="304" r="5" fill="#db2777"/><text class="word" x="331" y="308">开心</text>
+  <circle cx="382" cy="300" r="5" fill="#db2777"/><text class="word" x="391" y="304">快乐</text>
+  <circle cx="344" cy="332" r="4" fill="#ec4899"/><text class="sub" x="352" y="336">愉快 / 愉悦</text>
+
+  <!-- Right panel: Vector Analogy -->
+  <rect x="506" y="74" width="430" height="302" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="cluster-title" x="524" y="98" fill="#334155">② 线性语义关系与向量加减（Top-1 实测命中）</text>
+
+  <!-- Dashed parallelogram connections -->
+  <line class="vec-dash" x1="585" y1="275" x2="710" y2="295"/>
+  <line class="vec-dash" x1="710" y1="295" x2="835" y2="260"/>
+  <line class="vec-dash" x1="625" y1="165" x2="750" y2="185"/>
+  <line class="vec-dash" x1="750" y1="185" x2="875" y2="150"/>
+
+  <!-- Parallel shift arrows: Country -> City -->
+  <line class="vec-arrow" x1="585" y1="275" x2="622" y2="173"/>
+  <line class="vec-arrow" x1="710" y1="295" x2="747" y2="193"/>
+  <line class="vec-arrow" x1="835" y1="260" x2="872" y2="158"/>
+
+  <!-- Points: Countries -->
+  <circle cx="585" cy="275" r="6" fill="#0ea5e9"/>
+  <text class="word" x="585" y="298" text-anchor="middle">中国</text>
+
+  <circle cx="710" cy="295" r="6" fill="#0ea5e9"/>
+  <text class="word" x="710" y="318" text-anchor="middle">法国</text>
+
+  <circle cx="835" cy="260" r="6" fill="#0ea5e9"/>
+  <text class="word" x="835" y="283" text-anchor="middle">美国</text>
+
+  <!-- Points: Cities -->
+  <circle cx="625" cy="165" r="6" fill="#4f46e5"/>
+  <text class="word" x="625" y="150" text-anchor="middle">北京</text>
+
+  <circle cx="750" cy="185" r="6" fill="#4f46e5"/>
+  <text class="word" x="750" y="170" text-anchor="middle">巴黎</text>
+
+  <circle cx="875" cy="150" r="6" fill="#4f46e5"/>
+  <text class="word" x="875" y="135" text-anchor="middle">纽约</text>
+
+  <!-- Formula box -->
+  <rect x="524" y="330" width="394" height="34" rx="8" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+  <text class="sim" x="721" y="351" text-anchor="middle" fill="#312e81">
+    vec(北京) - vec(中国) + vec(法国) ≈ 巴黎 (0.662)
+  </text>
+</svg>
