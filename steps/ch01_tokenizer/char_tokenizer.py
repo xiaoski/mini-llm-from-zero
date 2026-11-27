@@ -1,20 +1,53 @@
 import json
+import re
 from pathlib import Path
 from uuid import uuid4
+
+
+DEFAULT_SPECIAL_TOKENS: tuple[str, ...] = (
+    # 基础控制 Token
+    "<pad>",
+    "<unk>",
+    "<bos>",
+    "<eos>",
+    # ChatML 对话边界（SFT / 多轮对话）
+    "<|im_start|>",
+    "<|im_end|>",
+    # 思考链与工具调用（Reasoning / Tool Calling / Agentic RL，对齐 MiniMind-3）
+    "<think>",
+    "</think>",
+    "<tool_call>",
+    "</tool_call>",
+    "<tool_response>",
+    "</tool_response>",
+    # 预留扩展槽位（不改变 Embedding 矩阵形状即可在后续阶段启用新标记）
+    "<|reserved_0|>",
+    "<|reserved_1|>",
+    "<|reserved_2|>",
+    "<|reserved_3|>",
+)
 
 
 class CharTokenizer:
     """基于字符的Tokenizer"""
 
-    def __init__(self, special_tokens: list[str] = None):
-        # 定义特殊Token, 几个特殊Token必须存在
-        self.special_tokens = special_tokens or ["<pad>", "<unk>", "<bos>", "<eos>"]
+    DEFAULT_SPECIAL_TOKENS = DEFAULT_SPECIAL_TOKENS
+
+    def __init__(self, special_tokens: list[str] | None = None):
+        # 定义特殊Token, 几个基础特殊Token必须存在
+        self.special_tokens = (
+            list(DEFAULT_SPECIAL_TOKENS) if special_tokens is None else list(special_tokens)
+        )
         assert "<pad>" in self.special_tokens
         assert "<bos>" in self.special_tokens
         assert "<eos>" in self.special_tokens
         assert "<unk>" in self.special_tokens
         if len(set(self.special_tokens)) != len(self.special_tokens):
             raise ValueError("特殊 Token 不能重复")
+        self._special_token_set = set(self.special_tokens)
+        self._special_pattern = re.compile(
+            "(" + "|".join(re.escape(tok) for tok in sorted(self.special_tokens, key=len, reverse=True)) + ")"
+        )
         # Token id和文本的双向映射
         self.token_to_id: dict[str, int] = {}
         self.id_to_token: dict[int, str] = {}
@@ -89,6 +122,10 @@ class CharTokenizer:
         return len(self.token_to_id)
 
     @property
+    def pad_id(self) -> int:
+        return self.token_to_id["<pad>"]
+
+    @property
     def unk_id(self) -> int:
         return self.token_to_id["<unk>"]
 
@@ -100,12 +137,29 @@ class CharTokenizer:
     def eos_id(self) -> int:
         return self.token_to_id["<eos>"]
 
-    def encode(self, text: str, add_bos: bool = False, add_eos: bool = False) -> list[int]:
-        ids: list[int] = []
+    def _encode_ordinary(self, text: str) -> list[int]:
+        return [self.token_to_id.get(ch, self.unk_id) for ch in text]
+
+    def encode(
+        self,
+        text: str,
+        add_bos: bool = False,
+        add_eos: bool = False,
+        allow_special: bool = False,
+    ) -> list[int]:
+        if allow_special and text:
+            ids: list[int] = []
+            for part in self._special_pattern.split(text):
+                if not part:
+                    continue
+                if part in self._special_token_set:
+                    ids.append(self.token_to_id[part])
+                else:
+                    ids.extend(self._encode_ordinary(part))
+        else:
+            ids = self._encode_ordinary(text)
         if add_bos:
-            ids.append(self.bos_id)
-        for ch in text:
-            ids.append(self.token_to_id.get(ch, self.unk_id))
+            ids.insert(0, self.bos_id)
         if add_eos:
             ids.append(self.eos_id)
         return ids

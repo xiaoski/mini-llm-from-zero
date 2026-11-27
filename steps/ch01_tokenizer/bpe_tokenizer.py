@@ -1,4 +1,5 @@
 import json
+import re
 from array import array
 from collections import Counter, defaultdict
 from heapq import heapify, heappop, heappush
@@ -16,19 +17,61 @@ else:
 
 _SINGLE_BYTE_PIECES = {byte: bytes([byte]) for byte in range(256)}
 
+_HAN = r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af]"
+
+# 纯标准库 re 实现的无损预切分正则（自包含，无需 re.DOTALL）：
+# 1. 英文常见缩写 ('s/'t/'re 等)
+# 2. 连续汉字（与拉丁字母隔离，避免中英粘连，不按固定字数硬截断词）
+# 3. 可选前导空格 + 非汉字字母（上限 24，防止超长异常串拖慢合并）
+# 4. 可选前导空格 + 1~3 位数字（避免长数字污染词表）
+# 5. 连续水平空白（保留末尾 1 个空格给后续词吸附，上限 16）
+# 6. 独立水平空白（上限 16）
+# 7. 换行符（\r\n 保持整体）
+# 8. 兜底：标点、符号、Emoji 单字符切分，保证绝对无损
+DEFAULT_PRE_TOKENIZE_PATTERN = (
+    r"'(?i:[sdmt]|ll|ve|re)"
+    rf"|{_HAN}+"
+    rf"| ?(?:(?!{_HAN})[^\W\d_]){{1,24}}"
+    r"| ?\d{1,3}"
+    r"|[^\S\r\n]{1,16}(?!\S)"
+    r"|[^\S\r\n]{1,16}"
+    r"|\r\n|\n|\r"
+    r"|[\s\S]"
+)
+
 
 class VocabularySizeError(ValueError):
     """目标词表容不下基础 Token。"""
 
 
 class BPETokenizer(ByteTokenizer):
-    """在完整的 256 字节词表上训练 BPE，每条文本独立合并。"""
+    """在完整的 256 字节词表上训练 BPE，默认先做正则预切分，合并不会跨片段边界。"""
 
-    def __init__(self, special_tokens: list[str] | None = None):
+    DEFAULT_PATTERN = DEFAULT_PRE_TOKENIZE_PATTERN
+
+    def __init__(
+        self,
+        special_tokens: list[str] | None = None,
+        pattern: str | None = DEFAULT_PRE_TOKENIZE_PATTERN,
+    ):
         super().__init__(special_tokens)
+        if pattern == "":
+            raise ValueError("预切分正则 pattern 不能为空字符串，如需关闭预切分请传 None")
+        self.pattern = pattern
+        self._compiled_pattern = re.compile(pattern) if pattern is not None else None
         self.merges: dict[tuple[int, int], int] = {}
         self._pairs_by_rank: dict[int, tuple[int, int]] = {}
         self._decode_pieces = _SINGLE_BYTE_PIECES.copy()
+
+    def pre_tokenize(self, text: str) -> list[str]:
+        """按正则把文本切成独立片段；关闭预切分时整段文本作为一个片段。"""
+        if not text:
+            return []
+        if self._compiled_pattern is None:
+            return [text]
+        if self._compiled_pattern.groups:
+            return [match.group(0) for match in self._compiled_pattern.finditer(text)]
+        return self._compiled_pattern.findall(text)
 
     def _add_merge(self, pair: tuple[int, int]) -> int:
         token_id = len(self.id_to_token)
@@ -44,6 +87,7 @@ class BPETokenizer(ByteTokenizer):
     def save(self, path: str | Path) -> None:
         data = {
             "kind": "byte_bpe",
+            "pattern": self.pattern,
             "vocab": [
                 {"bytes": token.hex()} if isinstance(token, bytes) else token
                 for token in self.id_to_token.values()
@@ -63,12 +107,15 @@ class BPETokenizer(ByteTokenizer):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("kind") != "byte_bpe":
             raise ValueError(f"{path} 不是 byte_bpe 词表")
+        pattern = data.get("pattern")
+        if pattern is not None and (not isinstance(pattern, str) or not pattern):
+            raise ValueError(f"{path} 的预切分正则无效")
 
         vocab = [
             bytes.fromhex(token["bytes"]) if isinstance(token, dict) else token
             for token in data["vocab"]
         ]
-        tokenizer = cls([token for token in vocab if isinstance(token, str)])
+        tokenizer = cls([token for token in vocab if isinstance(token, str)], pattern=pattern)
         base_size = tokenizer.vocab_size
         merged_tokens = vocab[base_size:]
         merges = {(left, right): token_id for left, right, token_id in data["merges"]}
@@ -120,11 +167,17 @@ class BPETokenizer(ByteTokenizer):
         weights_by_position = array("I")
         counts: Counter[tuple[int, int]] = Counter()
         locations: dict[tuple[int, int], array] = defaultdict(lambda: array("I"))
-        base_encode = super().encode
-        # 相同文本只索引一次，按原始出现次数加权。
-        rows = tqdm(Counter(texts).items(), desc="BPE 构建索引", unit="条", disable=not show_progress)
+        base_encode = super()._encode_ordinary
+        # 先按文本去重，再做预切分并累加各片段频次；相同片段只索引一次。
+        chunk_counts: Counter[str] = Counter()
+        rows = tqdm(Counter(texts).items(), desc="BPE 预切分", unit="条", disable=not show_progress)
         for text, weight in rows:
-            ids = base_encode(text)
+            for chunk in self.pre_tokenize(text):
+                chunk_counts[chunk] += weight
+
+        chunks = tqdm(chunk_counts.items(), desc="BPE 构建索引", unit="片段", disable=not show_progress)
+        for chunk, weight in chunks:
+            ids = base_encode(chunk)
             if len(ids) < 2:
                 continue
             start = len(tokens)
@@ -200,14 +253,19 @@ class BPETokenizer(ByteTokenizer):
         if show_progress and self.vocab_size < target_vocab_size:
             tqdm.write(f"BPE 提前结束，词表 {self.vocab_size:,}/{target_vocab_size:,}，无满足最低频次的相邻对")
 
-    def encode(self, text: str, add_bos: bool = False, add_eos: bool = False) -> list[int]:
-        ids = super().encode(text)
-        if self.merges and len(ids) > 1:
-            ids = self._encode_merges(ids)
-        if add_bos:
-            ids.insert(0, self.bos_id)
-        if add_eos:
-            ids.append(self.eos_id)
+    def _encode_ordinary(self, text: str) -> list[int]:
+        base_encode = super()._encode_ordinary
+        if not self.merges:
+            return base_encode(text)
+        if self._compiled_pattern is None:
+            ids = base_encode(text)
+            return self._encode_merges(ids) if len(ids) > 1 else ids
+        ids: list[int] = []
+        for chunk in self.pre_tokenize(text):
+            chunk_ids = base_encode(chunk)
+            if len(chunk_ids) > 1:
+                chunk_ids = self._encode_merges(chunk_ids)
+            ids.extend(chunk_ids)
         return ids
 
     def _encode_merges(self, ids: list[int]) -> list[int]:
@@ -292,8 +350,10 @@ if __name__ == "__main__":
         "老虎是凶猛的动物。"
     ]
     for sample in samples:
+        chunks = tok.pre_tokenize(sample)
         ids = tok.encode(sample, add_bos=True, add_eos=True)
         restored = tok.decode(ids, skip_special=False)
         print("原始文本:", sample)
+        print("预切分结果:", chunks)
         print("编码 ID:", ids)
         print("解码还原:", restored)

@@ -114,7 +114,7 @@ class SimpleBPETokenizer(ByteTokenizer):
         self.merges.clear()
         if target_vocab_size < self.vocab_size:
             raise ValueError(f"目标词表大小 {target_vocab_size} 小于基础词表大小 {self.vocab_size}")
-        encode_bytes = super().encode
+        encode_bytes = super()._encode_ordinary
         sequences = [encode_bytes(text) for text in texts]
         if show_steps:
             print("初始序列", [[self._token_bytes(idx) for idx in ids] for ids in sequences])
@@ -147,15 +147,11 @@ class SimpleBPETokenizer(ByteTokenizer):
                 print(f"合并 {left!r} + {right!r} → {merged!r}（ID {merged_id}）")
                 print("合并后序列", [[self._token_bytes(idx) for idx in ids] for ids in sequences])
 
-    def encode(self, text: str, add_bos: bool = False, add_eos: bool = False) -> list[int]:
-        ids = super().encode(text)
+    def _encode_ordinary(self, text: str) -> list[int]:
+        ids = super()._encode_ordinary(text)
         # 编码新文本时按学习顺序应用规则。
         for pair, merged_id in self.merges.items():
             ids = self._merge_pair(ids, pair, merged_id)
-        if add_bos:
-            ids.insert(0, self.bos_id)
-        if add_eos:
-            ids.append(self.eos_id)
         return ids
 
 
