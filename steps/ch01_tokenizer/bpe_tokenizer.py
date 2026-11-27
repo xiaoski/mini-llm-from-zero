@@ -2,6 +2,7 @@ import json
 import re
 from array import array
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from heapq import heapify, heappop, heappush
 from itertools import repeat
 from pathlib import Path
@@ -143,10 +144,14 @@ class BPETokenizer(ByteTokenizer):
         return len(self.id_to_token)
 
     def build_vocab(
-        self, texts: list[str], min_freq: int = 2, *, target_vocab_size: int,
+        self,
+        texts: Iterable[str],
+        min_freq: int = 2,
+        *,
+        target_vocab_size: int,
         show_progress: bool = False,
     ):
-        """按目标词表大小建表，计入基础和特殊 Token。"""
+        """按目标词表大小建表，计入基础和特殊 Token；支持流式可迭代对象输入。"""
         if min_freq < 1:
             raise ValueError("min_freq 必须至少为 1")
         self._reset_byte_vocab()
@@ -160,20 +165,21 @@ class BPETokenizer(ByteTokenizer):
         if target_vocab_size == self.vocab_size:
             return
 
-        # 用紧凑数组保存 Token 和前后链接。每条文本两端的链接都是 -1。
+        # 流式读取文本并直接累加预切分片段频次，避免把整份语料常驻内存。
+        chunk_counts: Counter[str] = Counter()
+        rows = tqdm(texts, desc="BPE 预切分", unit="条", disable=not show_progress)
+        for text in rows:
+            for chunk in self.pre_tokenize(text):
+                chunk_counts[chunk] += 1
+
+        # 用紧凑数组保存 Token 和前后链接。每个片段两端的链接都是 -1。
         tokens = array("I")
         previous = array("i")
         following = array("i")
         weights_by_position = array("I")
-        counts: Counter[tuple[int, int]] = Counter()
+        counts: dict[tuple[int, int], int] = defaultdict(int)
         locations: dict[tuple[int, int], array] = defaultdict(lambda: array("I"))
         base_encode = super()._encode_ordinary
-        # 先按文本去重，再做预切分并累加各片段频次；相同片段只索引一次。
-        chunk_counts: Counter[str] = Counter()
-        rows = tqdm(Counter(texts).items(), desc="BPE 预切分", unit="条", disable=not show_progress)
-        for text, weight in rows:
-            for chunk in self.pre_tokenize(text):
-                chunk_counts[chunk] += weight
 
         chunks = tqdm(chunk_counts.items(), desc="BPE 构建索引", unit="片段", disable=not show_progress)
         for chunk, weight in chunks:
@@ -192,8 +198,16 @@ class BPETokenizer(ByteTokenizer):
                 counts[pair] += weight
                 locations[pair].append(position)
 
+        # 索引构建完毕后立即释放片段字典，避免与倒排索引同时占用内存。
+        chunk_counts.clear()
+
+        # 已有相邻对的频次在后续合并中只减不增，低于 min_freq 的条目可立即无损回收。
+        counts = {pair: count for pair, count in counts.items() if count >= min_freq}
+        for pair in [pair for pair in locations if pair not in counts]:
+            locations.pop(pair, None)
+
         # 负频次构造最大堆，同频时按 Token ID 排序。
-        queue = [(-count, pair) for pair, count in counts.items() if count >= min_freq]
+        queue = [(-count, pair) for pair, count in counts.items()]
         heapify(queue)
         with tqdm(
             total=target_vocab_size - self.vocab_size,
@@ -201,7 +215,7 @@ class BPETokenizer(ByteTokenizer):
         ) as progress:
             while queue and self.vocab_size < target_vocab_size:
                 neg_count, pair = heappop(queue)
-                if counts[pair] != -neg_count:
+                if counts.get(pair, 0) != -neg_count:
                     continue
 
                 left_id, right_id = pair
@@ -240,10 +254,10 @@ class BPETokenizer(ByteTokenizer):
                     following[right_pos] = -1
 
                 for changed, delta in deltas.items():
-                    count = counts[changed] + delta
-                    if count:
+                    count = counts.get(changed, 0) + delta
+                    if count >= min_freq:
                         counts[changed] = count
-                        if delta and count >= min_freq:
+                        if delta:
                             heappush(queue, (-count, changed))
                     else:
                         counts.pop(changed, None)

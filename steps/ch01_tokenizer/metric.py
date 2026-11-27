@@ -113,6 +113,8 @@ def main(vocab_cache: Path | None = DEFAULT_VOCAB_CACHE) -> None:
             "char_min_freq": MIN_FREQ,
             "bpe_min_freq": BPE_MIN_FREQ,
             "bpe_target_vocab_size": BPE_TARGET_VOCAB_SIZE,
+            "bpe_pattern": BPETokenizer.DEFAULT_PATTERN,
+            "special_tokens": list(ByteTokenizer.DEFAULT_SPECIAL_TOKENS),
         }
         digest = sha256(json.dumps(settings).encode())
         for text in vocab_texts:
@@ -123,8 +125,8 @@ def main(vocab_cache: Path | None = DEFAULT_VOCAB_CACHE) -> None:
         vocab_cache.mkdir(parents=True, exist_ok=True)
 
     results: dict[str, dict[str, str]] = {}
-    # for tokenizer_class in (CharTokenizer, ByteTokenizer, BPETokenizer):
-    for tokenizer_class in [CharTokenizer]:
+    for tokenizer_class in (CharTokenizer, ByteTokenizer, BPETokenizer):
+    # for tokenizer_class in [CharTokenizer]:
         name = tokenizer_class.__name__
         cache_path = vocab_cache / f"{name}.json" if vocab_cache is not None else None
         tokenizer = None
