@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 442" width="980" height="442">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .panel { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1.2; rx: 10; }
+      .title { font: 700 15px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .sub { font: 400 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+      .panel-title { font: 700 12.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #1e293b; }
+      .cluster-title { font: 700 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; }
+      .word { font: 600 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .word-ghost { font: 500 10.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #94a3b8; }
+      .pill-text { font: 600 10.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; }
+      .mono { font: 600 10.5px 'JetBrains Mono', 'Consolas', monospace; fill: #312e81; }
+      .foot { font: 500 11px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+      .axis { stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 3 3; }
+      .stage-arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow-gray); }
+      .pull-blue { stroke: #2563eb; stroke-width: 1.6; stroke-dasharray: 4 3; fill: none; marker-end: url(#arrow-blue); }
+      .pull-indigo { stroke: #4f46e5; stroke-width: 1.6; stroke-dasharray: 4 3; fill: none; marker-end: url(#arrow-indigo); }
+      .pull-green { stroke: #059669; stroke-width: 1.6; stroke-dasharray: 4 3; fill: none; marker-end: url(#arrow-green); }
+      .push-red { stroke: #ef4444; stroke-width: 1.6; stroke-dasharray: 3 3; fill: none; marker-end: url(#arrow-red); }
+      .push-red-bi { stroke: #ef4444; stroke-width: 1.5; stroke-dasharray: 3 3; fill: none; marker-start: url(#arrow-red-start); marker-end: url(#arrow-red); }
+      .badge-title { font: 700 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #1e293b; }
+      .badge-desc { font: 400 10.8px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+    </style>
+    <marker id="arrow-gray" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#64748b" />
+    </marker>
+    <marker id="arrow-blue" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+      <polygon points="0 0, 7 2.5, 0 5" fill="#2563eb" />
+    </marker>
+    <marker id="arrow-indigo" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+      <polygon points="0 0, 7 2.5, 0 5" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-green" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+      <polygon points="0 0, 7 2.5, 0 5" fill="#059669" />
+    </marker>
+    <marker id="arrow-red" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+      <polygon points="0 0, 7 2.5, 0 5" fill="#ef4444" />
+    </marker>
+    <marker id="arrow-red-start" markerWidth="7" markerHeight="5" refX="1" refY="2.5" orient="auto">
+      <polygon points="7 0, 0 2.5, 7 5" fill="#ef4444" />
+    </marker>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect class="bg" x="0" y="0" width="980" height="442" rx="14" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="title" x="28" y="34">向量空间的演化：从随机摆放的点云，到具有语义结构的分布表示</text>
+  <text class="sub" x="28" y="55">Word2Vec 借助上下文共现不断施加“拉近”与“推远”的梯度力，把 6,400 个孤立符号塑造成低维、稠密、连续的语义地图</text>
+
+  <!-- ==================== STAGE 1: RANDOM INIT ==================== -->
+  <rect class="panel" x="24" y="72" width="286" height="288"/>
+  <text class="panel-title" x="40" y="96">① 初始状态：随机噪声点云</text>
+
+  <!-- Coordinate axes -->
+  <line class="axis" x1="42" y1="212" x2="292" y2="212"/>
+  <line class="axis" x1="167" y1="112" x2="167" y2="314"/>
+
+  <!-- Randomly scattered words -->
+  <circle cx="76" cy="144" r="4.8" fill="#2563eb"/>
+  <text class="word" x="85" y="148">猫</text>
+
+  <circle cx="122" cy="162" r="4.8" fill="#d97706"/>
+  <text class="word" x="131" y="166">电脑</text>
+
+  <circle cx="222" cy="138" r="4.8" fill="#059669"/>
+  <text class="word" x="231" y="142">香蕉</text>
+
+  <circle cx="204" cy="176" r="4.8" fill="#4f46e5"/>
+  <text class="word" x="213" y="180">北京</text>
+
+  <circle cx="116" cy="232" r="4.8" fill="#059669"/>
+  <text class="word" x="125" y="236">苹果</text>
+
+  <circle cx="238" cy="244" r="4.8" fill="#2563eb"/>
+  <text class="word" x="247" y="248">兔子</text>
+
+  <circle cx="64" cy="268" r="4.8" fill="#4f46e5"/>
+  <text class="word" x="73" y="272">上海</text>
+
+  <circle cx="132" cy="296" r="4.8" fill="#4f46e5"/>
+  <text class="word" x="141" y="300">巴黎</text>
+
+  <circle cx="212" cy="290" r="4.8" fill="#2563eb"/>
+  <text class="word" x="221" y="294">狗</text>
+
+  <!-- Subtle annotation: 猫 and 狗 far apart -->
+  <line x1="80" y1="150" x2="208" y2="285" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3"/>
+  <rect x="116" y="196" width="102" height="20" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text class="word-ghost" x="167" y="210" text-anchor="middle">随机散布 · 无语义</text>
+
+  <text class="foot" x="167" y="346" text-anchor="middle">Step 0：Normal(0, 0.02) 初始化，点位无序</text>
+
+  <!-- Stage Arrow 1 -> 2 -->
+  <line class="stage-arrow" x1="313" y1="216" x2="343" y2="216"/>
+
+  <!-- ==================== STAGE 2: LEARNING FORCES ==================== -->
+  <rect class="panel" x="347" y="72" width="286" height="288"/>
+  <text class="panel-title" x="363" y="96">② 学习过程：共现拉近，无关推远</text>
+
+  <!-- Shared Context Anchor: Animal -->
+  <rect x="362" y="110" width="110" height="22" rx="11" fill="#dbeafe" stroke="#93c5fd" stroke-width="1"/>
+  <text class="pill-text" x="417" y="125" text-anchor="middle" fill="#1d4ed8">上下文: 可爱的/宠物</text>
+
+  <circle cx="392" cy="162" r="4.8" fill="#2563eb"/>
+  <text class="word" x="372" y="166">猫</text>
+  <path class="pull-blue" d="M 395 156 Q 402 145 410 136"/>
+
+  <circle cx="468" cy="186" r="3.8" fill="#bfdbfe" stroke="#60a5fa" stroke-width="1"/>
+  <circle cx="434" cy="164" r="4.8" fill="#2563eb"/>
+  <text class="word" x="434" y="152" text-anchor="middle">狗</text>
+  <path class="pull-blue" d="M 463 183 Q 452 175 441 168"/>
+
+  <!-- Shared Context Anchor: City -->
+  <rect x="506" y="110" width="112" height="22" rx="11" fill="#e0e7ff" stroke="#a5b4fc" stroke-width="1"/>
+  <text class="pill-text" x="562" y="125" text-anchor="middle" fill="#4338ca">上下文: 旅游/首都</text>
+
+  <circle cx="534" cy="162" r="4.8" fill="#4f46e5"/>
+  <text class="word" x="542" y="159">北京</text>
+
+  <circle cx="604" cy="204" r="3.8" fill="#c7d2fe" stroke="#818cf8" stroke-width="1"/>
+  <circle cx="578" cy="176" r="4.8" fill="#4f46e5"/>
+  <text class="word" x="586" y="176">上海</text>
+  <path class="pull-indigo" d="M 601 200 Q 592 190 583 181"/>
+
+  <circle cx="516" cy="214" r="3.8" fill="#c7d2fe" stroke="#818cf8" stroke-width="1"/>
+  <circle cx="546" cy="192" r="4.8" fill="#4f46e5"/>
+  <text class="word" x="554" y="198">巴黎</text>
+  <path class="pull-indigo" d="M 520 211 Q 531 203 541 196"/>
+
+  <!-- Repulsion between unrelated pairs -->
+  <line class="push-red-bi" x1="406" y1="178" x2="486" y2="232"/>
+  <rect x="408" y="197" width="76" height="19" rx="9" fill="#fef2f2" stroke="#fca5a5" stroke-width="1"/>
+  <text class="pill-text" x="446" y="210" text-anchor="middle" fill="#dc2626">负样本推远</text>
+
+  <!-- Tech word pushed away -->
+  <circle cx="496" cy="240" r="3.8" fill="#fde68a" stroke="#f59e0b" stroke-width="1"/>
+  <path class="push-red" d="M 501 243 Q 530 256 558 266"/>
+  <circle cx="566" cy="270" r="4.8" fill="#d97706"/>
+  <text class="word" x="575" y="274">电脑</text>
+
+  <!-- Shared Context Anchor: Fruit -->
+  <rect x="368" y="294" width="102" height="22" rx="11" fill="#d1fae5" stroke="#6ee7b7" stroke-width="1"/>
+  <text class="pill-text" x="419" y="309" text-anchor="middle" fill="#047857">上下文: 吃/水果</text>
+
+  <circle cx="378" cy="236" r="3.8" fill="#a7f3d0" stroke="#34d399" stroke-width="1"/>
+  <circle cx="398" cy="268" r="4.8" fill="#059669"/>
+  <text class="word" x="364" y="272">苹果</text>
+  <path class="pull-green" d="M 380 241 Q 388 253 394 262"/>
+
+  <circle cx="472" cy="264" r="3.8" fill="#a7f3d0" stroke="#34d399" stroke-width="1"/>
+  <circle cx="442" cy="272" r="4.8" fill="#059669"/>
+  <text class="word" x="449" y="286">香蕉</text>
+  <path class="pull-green" d="M 467 265 Q 458 268 449 270"/>
+
+  <!-- Legend micro note -->
+  <text class="foot" x="490" y="346" text-anchor="middle">梯度下降挪动坐标：共同上下文像磁铁一样聚拢词向量</text>
+
+  <!-- Stage Arrow 2 -> 3 -->
+  <line class="stage-arrow" x1="636" y1="216" x2="666" y2="216"/>
+
+  <!-- ==================== STAGE 3: CONVERGED SEMANTIC SPACE ==================== -->
+  <rect class="panel" x="670" y="72" width="286" height="288"/>
+  <text class="panel-title" x="686" y="96">③ 收敛状态：分布式语义空间</text>
+
+  <!-- Coordinate axes -->
+  <line class="axis" x1="688" y1="210" x2="938" y2="210"/>
+  <line class="axis" x1="813" y1="112" x2="813" y2="300"/>
+
+  <!-- Animal Cluster -->
+  <ellipse cx="750" cy="158" rx="58" ry="38" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text class="cluster-title" x="750" y="135" text-anchor="middle" fill="#1d4ed8">动物簇</text>
+  <circle cx="718" cy="156" r="4.8" fill="#2563eb"/>
+  <text class="word" x="726" y="160">猫</text>
+  <circle cx="758" cy="152" r="4.8" fill="#2563eb"/>
+  <text class="word" x="766" y="156">狗</text>
+  <circle cx="738" cy="178" r="4.2" fill="#3b82f6"/>
+  <text class="word" x="746" y="182">兔子</text>
+
+  <!-- City Cluster -->
+  <ellipse cx="882" cy="160" rx="58" ry="40" fill="#eef2ff" stroke="#818cf8" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text class="cluster-title" x="882" y="135" text-anchor="middle" fill="#4338ca">城市簇</text>
+  <circle cx="852" cy="154" r="4.8" fill="#4f46e5"/>
+  <text class="word" x="860" y="158">北京</text>
+  <circle cx="892" cy="164" r="4.8" fill="#4f46e5"/>
+  <text class="word" x="900" y="168">上海</text>
+  <circle cx="862" cy="182" r="4.2" fill="#6366f1"/>
+  <text class="word" x="870" y="186">巴黎</text>
+
+  <!-- Fruit Cluster -->
+  <ellipse cx="752" cy="256" rx="58" ry="34" fill="#ecfdf5" stroke="#34d399" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text class="cluster-title" x="752" y="237" text-anchor="middle" fill="#047857">水果簇</text>
+  <circle cx="718" cy="262" r="4.8" fill="#059669"/>
+  <text class="word" x="726" y="266">苹果</text>
+  <circle cx="762" cy="266" r="4.8" fill="#059669"/>
+  <text class="word" x="770" y="270">香蕉</text>
+
+  <!-- Tech Cluster -->
+  <ellipse cx="886" cy="256" rx="48" ry="30" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text class="cluster-title" x="886" y="241" text-anchor="middle" fill="#b45309">电子设备</text>
+  <circle cx="870" cy="264" r="4.8" fill="#d97706"/>
+  <text class="word" x="878" y="268">电脑</text>
+
+  <!-- Dense vector coordinate pill -->
+  <rect x="680" y="302" width="266" height="24" rx="6" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+  <text class="mono" x="813" y="318" text-anchor="middle">vec(猫) = [0.42, -0.18, 0.71, …]  D=512</text>
+
+  <text class="foot" x="813" y="346" text-anchor="middle">同类聚簇、跨类分离，语义距离可连续度量</text>
+
+  <!-- ==================== BOTTOM SUMMARY: 3 TRANSITIONS ==================== -->
+  <rect x="24" y="376" width="300" height="48" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text class="badge-title" x="38" y="396">① 从离散到连续 (Discrete → Continuous)</text>
+  <text class="badge-desc" x="38" y="414">孤立门牌号变为可微实数坐标，支持平滑梯度优化</text>
+
+  <rect x="340" y="376" width="300" height="48" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+  <text class="badge-title" x="354" y="396">② 从稀疏到稠密 (Sparse → Dense)</text>
+  <text class="badge-desc" x="354" y="414">告别 99.98% 零值，每个维度共同分摊隐含语义</text>
+
+  <rect x="656" y="376" width="300" height="48" rx="8" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+  <text class="badge-title" x="670" y="396">③ 从高维到低维 (High-Dim → Low-Dim)</text>
+  <text class="badge-desc" x="670" y="414">维度与词表 V=6,400 解耦，固定压进 D=512 维</text>
+</svg>
