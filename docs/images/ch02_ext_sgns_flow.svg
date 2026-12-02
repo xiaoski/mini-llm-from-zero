@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 390" width="980" height="390">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font: 700 16px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .label { font: 600 12.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #1e293b; }
+      .sub { font: 400 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+      .mono { font: 600 11.5px 'JetBrains Mono', 'Consolas', monospace; fill: #0f172a; }
+      .badge { font: 600 11px 'JetBrains Mono', 'Consolas', monospace; fill: #ffffff; }
+      .box-in { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.6; rx: 10; }
+      .box-pos { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.6; rx: 10; }
+      .box-neg { fill: #fef2f2; stroke: #ef4444; stroke-width: 1.6; rx: 10; }
+      .box-op { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; rx: 10; }
+      .box-loss { fill: #fff7ed; stroke: #f97316; stroke-width: 1.7; rx: 10; }
+      .arrow { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+      .arrow-pos { stroke: #10b981; stroke-width: 1.7; fill: none; marker-end: url(#arr-pos); }
+      .arrow-neg { stroke: #ef4444; stroke-width: 1.7; fill: none; marker-end: url(#arr-neg); }
+    </style>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#64748b" />
+    </marker>
+    <marker id="arr-pos" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#10b981" />
+    </marker>
+    <marker id="arr-neg" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#ef4444" />
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="390" rx="14" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="title" x="28" y="34">Skip-gram + 负采样（SGNS）单步前向与张量流转（对应 train_word2vec）</text>
+
+  <!-- Row 1: Center word -> in_emb -->
+  <rect class="box-in" x="26" y="64" width="166" height="78"/>
+  <text class="label" x="109" y="88" text-anchor="middle">中心词 IDs (c_ids)</text>
+  <text class="sub" x="109" y="108" text-anchor="middle">例如: ["猫", ...]</text>
+  <rect x="65" y="116" width="88" height="20" rx="10" fill="#4f46e5"/>
+  <text class="badge" x="109" y="130" text-anchor="middle">shape: (B,)</text>
+
+  <line class="arrow" x1="192" y1="103" x2="232" y2="103"/>
+
+  <rect class="box-in" x="236" y="64" width="194" height="78"/>
+  <text class="label" x="333" y="88" text-anchor="middle">查表 1：in_emb (V, D)</text>
+  <text class="mono" x="333" y="108" text-anchor="middle">u = in_emb(c_ids)</text>
+  <rect x="283" y="116" width="100" height="20" rx="10" fill="#4f46e5"/>
+  <text class="badge" x="333" y="130" text-anchor="middle">u: (B, D)</text>
+
+  <!-- Row 2: Positive context -> out_emb -->
+  <rect class="box-pos" x="26" y="164" width="166" height="78"/>
+  <text class="label" x="109" y="188" text-anchor="middle">正样本 IDs (p_ids)</text>
+  <text class="sub" x="109" y="208" text-anchor="middle">真实邻居: ["可爱的", ...]</text>
+  <rect x="65" y="216" width="88" height="20" rx="10" fill="#059669"/>
+  <text class="badge" x="109" y="230" text-anchor="middle">shape: (B,)</text>
+
+  <line class="arrow-pos" x1="192" y1="203" x2="232" y2="203"/>
+
+  <rect class="box-pos" x="236" y="164" width="194" height="78"/>
+  <text class="label" x="333" y="188" text-anchor="middle">查表 2：out_emb (V, D)</text>
+  <text class="mono" x="333" y="208" text-anchor="middle">v_pos = out_emb(p_ids)</text>
+  <rect x="275" y="216" width="116" height="20" rx="10" fill="#059669"/>
+  <text class="badge" x="333" y="230" text-anchor="middle">v_pos: (B, D)</text>
+
+  <!-- Row 3: Negative samples -> out_emb -->
+  <rect class="box-neg" x="26" y="264" width="166" height="78"/>
+  <text class="label" x="109" y="288" text-anchor="middle">负样本 IDs (n_ids)</text>
+  <text class="sub" x="109" y="308" text-anchor="middle">按 P^0.75 随机抽 K=5 个</text>
+  <rect x="57" y="316" width="104" height="20" rx="10" fill="#dc2626"/>
+  <text class="badge" x="109" y="330" text-anchor="middle">shape: (B, K)</text>
+
+  <line class="arrow-neg" x1="192" y1="303" x2="232" y2="303"/>
+
+  <rect class="box-neg" x="236" y="264" width="194" height="78"/>
+  <text class="label" x="333" y="288" text-anchor="middle">查表 2：out_emb (V, D)</text>
+  <text class="mono" x="333" y="308" text-anchor="middle">v_neg = out_emb(n_ids)</text>
+  <rect x="267" y="316" width="132" height="20" rx="10" fill="#dc2626"/>
+  <text class="badge" x="333" y="330" text-anchor="middle">v_neg: (B, K, D)</text>
+
+  <!-- Middle: Dot products -->
+  <line class="arrow" x1="430" y1="103" x2="486" y2="145"/>
+  <line class="arrow" x1="430" y1="115" x2="486" y2="256"/>
+  <line class="arrow-pos" x1="430" y1="203" x2="486" y2="165"/>
+  <line class="arrow-neg" x1="430" y1="303" x2="486" y2="278"/>
+
+  <rect class="box-pos" x="490" y="114" width="204" height="82"/>
+  <text class="label" x="592" y="138" text-anchor="middle">正样本点积（引力：拉近）</text>
+  <text class="mono" x="592" y="159" text-anchor="middle">(u * v_pos).sum(-1)</text>
+  <rect x="530" y="169" width="124" height="20" rx="10" fill="#059669"/>
+  <text class="badge" x="592" y="183" text-anchor="middle">pos_score: (B,)</text>
+
+  <rect class="box-neg" x="490" y="224" width="204" height="82"/>
+  <text class="label" x="592" y="248" text-anchor="middle">负样本点积（斥力：推远）</text>
+  <text class="mono" x="592" y="269" text-anchor="middle">(v_neg * u[:,None]).sum(-1)</text>
+  <rect x="524" y="279" width="136" height="20" rx="10" fill="#dc2626"/>
+  <text class="badge" x="592" y="293" text-anchor="middle">neg_score: (B, K)</text>
+
+  <!-- Right: Loss & Backward -->
+  <line class="arrow-pos" x1="694" y1="155" x2="740" y2="188"/>
+  <line class="arrow-neg" x1="694" y1="265" x2="740" y2="224"/>
+
+  <rect class="box-loss" x="744" y="134" width="210" height="148"/>
+  <text class="label" x="849" y="160" text-anchor="middle">SGNS 二分类损失</text>
+  <text class="mono" x="849" y="184" text-anchor="middle">-log σ(pos_score)</text>
+  <text class="mono" x="849" y="204" text-anchor="middle">-Σ log σ(-neg_score)</text>
+  <text class="sub" x="849" y="230" text-anchor="middle">loss.backward() 反向传播</text>
+  <text class="sub" x="849" y="248" text-anchor="middle">仅更新命中的那几行向量</text>
+  <rect x="783" y="256" width="132" height="20" rx="10" fill="#ea580c"/>
+  <text class="badge" x="849" y="270" text-anchor="middle">scalar loss → Adam</text>
+
+  <!-- Bottom note -->
+  <rect x="26" y="352" width="928" height="26" rx="8" fill="#f1f5f9"/>
+  <text class="sub" x="490" y="369" text-anchor="middle">
+    计算复杂度对比：全量 Softmax 每步需计算 B × 6,400 次点积；负采样（K=5）每步仅需计算 B × (1 + 5) 次点积，加速超 1,000 倍
+  </text>
+</svg>

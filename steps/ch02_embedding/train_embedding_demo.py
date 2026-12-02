@@ -1,15 +1,13 @@
 """第 2 章扩展实验：手写极简 Word2Vec（Skip-gram + 负采样），直观观察词向量的语义涌现。
 
-核心流程（全脚本共 4 步，突出原理）：
-1. 抽样与二进制缓存：从预训练语料抽样并用第一章的 BPE 分词，以 PyTorch 二进制张量缓存（二次运行毫秒级加载）；
-2. 构造训练样本对：滑动窗口生成 (中心词, 上下文词) 正样本对，同时计算负采样概率分布；
-3. SGNS 核心训练：拉近“中心词与真实上下文词”的点积，推远“中心词与随机负样本词”的点积；
-4. 语义效果检验：对比训练前后的词对余弦相似度、Top-5 最近邻与向量加减类比。
+阅读建议：
+- 想看核心训练原理，直接阅读文件顶部的 `train_word2vec()`（不到 40 行核心代码）；
+- 下半部分为语料抽样缓存、上下文对构造与语义评估的工程辅助函数，可按需查阅。
 
 运行方式：
-    uv run python steps/ch02_embedding_pos/train_embedding_demo.py
-    uv run python steps/ch02_embedding_pos/train_embedding_demo.py --retrain    # 复用抽样缓存，重新训练权重
-    uv run python steps/ch02_embedding_pos/train_embedding_demo.py --resample   # 重新抽样语料并重新训练
+    uv run python steps/ch02_embedding/train_embedding_demo.py
+    uv run python steps/ch02_embedding/train_embedding_demo.py --retrain    # 复用抽样缓存，重新训练权重
+    uv run python steps/ch02_embedding/train_embedding_demo.py --resample   # 重新抽样语料并重新训练
 """
 
 from argparse import ArgumentParser
@@ -29,7 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from steps.ch01_tokenizer.bpe_tokenizer import BPETokenizer
-from steps.ch02_embedding_pos.manual_embedding import DEFAULT_VOCAB_PATH, ManualTokenEmbedding
+from steps.ch02_embedding.manual_embedding import DEFAULT_VOCAB_PATH, ManualTokenEmbedding
 
 
 # ==================== 默认路径与超参数 ====================
@@ -44,162 +42,8 @@ BATCH_SIZE = 16384   # 单步批大小
 LR = 5e-3            # Adam 学习率
 SEED = 42            # 随机种子（保证抽样与初始化可复现）
 
-# 用于观察语义聚集效果的测试词对、查询词与向量类比
-TEST_PAIRS = [
-    ("北京", "上海", "同类（城市）"),
-    ("中国", "日本", "同类（国家）"),
-    ("猫", "狗", "同类（动物）"),
-    ("苹果", "香蕉", "同类（水果）"),
-    ("开心", "高兴", "同义词"),
-    ("学习", "工作", "相关动词"),
-    ("猫", "北京", "跨类（无关）"),
-    ("苹果", "工作", "跨类（无关）"),
-    ("开心", "日本", "跨类（无关）"),
-]
-QUERY_WORDS = ["北京", "中国", "猫", "苹果", "学习", "开心", "电脑"]
-ANALOGIES = [
-    ("北京", "中国", "法国"),
-    ("北京", "中国", "美国"),
-    ("上海", "中国", "法国"),
-    ("上海", "中国", "美国"),
-    ("巴黎", "法国", "中国"),
-    ("纽约", "美国", "法国"),
-    ("巴黎", "法国", "美国"),
-]
 
-
-# ==================== 第 1 步：语料抽样与二进制张量缓存 ====================
-def load_or_sample_tokens(
-    dataset_path: Path,
-    tok: BPETokenizer,
-    sample_rate: float = 0.05,
-    seed: int = SEED,
-    resample: bool = False,
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """按比例抽样语料并分词，使用 torch.save / torch.load 缓存平铺的二进制张量。
-
-    为什么存成 (tokens, offsets) 两个一维张量，而不是直接存 Python 的 list[list[int]]？
-    - 所有句子首尾相接平铺进连续的 uint16/int32 张量 tokens（词表 <= 65535 时每词仅 2 字节）；
-    - offsets 记录每条句子在 tokens 中的起止下标，第 i 条句子即 tokens[offsets[i] : offsets[i+1]]；
-    - 相比 pickle 序列化上千万个 Python int 对象，torch.load 读取连续二进制张量只需几十毫秒。
-    """
-    rate_tag = f"{sample_rate:g}".replace(".", "p")
-    cache_path = CACHE_DIR / f"sampled_{dataset_path.stem}_r{rate_tag}_s{seed}.pt"
-
-    # 1. 优先命中二进制缓存（weights_only=True 仅加载纯张量数据，安全且极快）
-    if cache_path.exists() and not resample:
-        t0 = perf_counter()
-        cached = torch.load(cache_path, weights_only=True)
-        tokens, offsets = cached["tokens"], cached["offsets"]
-        size_mb = cache_path.stat().st_size / (1024 * 1024)
-        print(
-            f"命中抽样缓存: {cache_path}（{len(offsets) - 1:,} 条文本，"
-            f"{len(tokens):,} tokens，{size_mb:.1f} MB，耗时 {perf_counter() - t0:.2f}s）"
-        )
-        return tokens, offsets
-
-    # 2. 缓存未命中：流式读取 JSONL，按 sample_rate 随机抽样并执行 BPE 编码
-    t0 = perf_counter()
-    rng = Random(seed)
-    token_dtype = torch.uint16 if tok.vocab_size <= 65535 else torch.int32
-    chunks: list[torch.Tensor] = []  # 分块暂存为紧凑张量，降低抽样期内存占用
-    buf: list[int] = []
-    offset_list: list[int] = [0]
-    total_tokens = 0
-
-    with dataset_path.open("rb", buffering=8 * 1024 * 1024) as f:
-        for raw_line in tqdm(f, desc="抽样并分词", unit="行"):
-            if not raw_line.strip() or rng.random() >= sample_rate:
-                continue
-            text = json.loads(raw_line).get("text", "")
-            if not text:
-                continue
-            ids = tok.encode(text)
-            if len(ids) >= 2:  # 至少 2 个 Token 才能构成 (中心词, 上下文词) 对
-                buf.extend(ids)
-                total_tokens += len(ids)
-                offset_list.append(total_tokens)
-                if len(buf) >= 500_000:
-                    chunks.append(torch.tensor(buf, dtype=token_dtype))
-                    buf.clear()
-
-    if buf:
-        chunks.append(torch.tensor(buf, dtype=token_dtype))
-    tokens = torch.cat(chunks) if chunks else torch.empty(0, dtype=token_dtype)
-    offsets = torch.tensor(offset_list, dtype=torch.int64)
-
-    # 3. 写入二进制缓存（先写临时文件再原子替换，防止中断留下残缺文件）
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = cache_path.with_suffix(".pt.tmp")
-    torch.save({"tokens": tokens, "offsets": offsets}, tmp_path)
-    tmp_path.replace(cache_path)
-
-    size_mb = cache_path.stat().st_size / (1024 * 1024)
-    print(
-        f"抽样完成并缓存至: {cache_path}（{len(offsets) - 1:,} 条文本，"
-        f"{len(tokens):,} tokens，{size_mb:.1f} MB，耗时 {perf_counter() - t0:.1f}s）"
-    )
-    return tokens, offsets
-
-
-# ==================== 第 2 步：构造 Skip-gram 上下文对与负采样分布 ====================
-def build_skipgram_pairs(
-    tokens: torch.Tensor,
-    offsets: torch.Tensor,
-    vocab_size: int,
-    window: int = WINDOW,
-    subsample_t: float = 1e-4,
-    seed: int = SEED,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """根据抽样 Token 序列构造：
-    1. centers / contexts：所有 (中心词, 真实上下文词) 正样本对；
-    2. neg_weights：按词频的 0.75 次方平滑后的负采样概率分布。
-    """
-    # 1. 向量化统计词频（每个 Token 在抽样语料中出现了多少次）
-    counts = torch.bincount(tokens.to(torch.int64), minlength=vocab_size).double()
-    freqs = counts / counts.sum().clamp(min=1.0)
-
-    # 2. 高频词子采样（Word2Vec 经典技巧）：
-    #    频率越高的停用词（如“的/，/。”）保留概率越低，避免它们淹没实词之间的语义共现。
-    #    公式：P_keep(w) = (sqrt(f(w) / t) + 1) * (t / f(w))
-    keep_prob = torch.where(
-        freqs > 0,
-        (torch.sqrt(freqs / subsample_t) + 1.0) * (subsample_t / freqs),
-        torch.ones_like(freqs),
-    ).clamp(max=1.0).tolist()
-
-    # 3. 在每条句子上滑动窗口，生成 (中心词, 左右 window 内的上下文词) 正样本对
-    rng = Random(seed)
-    all_tokens = tokens.tolist()
-    all_offsets = offsets.tolist()
-    centers: list[int] = []
-    contexts: list[int] = []
-
-    for seq_idx in tqdm(range(len(all_offsets) - 1), desc="构造上下文对", unit="条"):
-        seq = all_tokens[all_offsets[seq_idx] : all_offsets[seq_idx + 1]]
-        # 按 keep_prob 随机丢弃部分超高频词
-        filtered = [tid for tid in seq if rng.random() < keep_prob[tid]]
-        n = len(filtered)
-        for i, center in enumerate(filtered):
-            left = max(0, i - window)
-            right = min(n, i + window + 1)
-            for j in range(left, right):
-                if j != i:
-                    centers.append(center)
-                    contexts.append(filtered[j])
-
-    # 4. 负采样分布：P_neg(w) ∝ count(w)^0.75（0.75 次方适度抬高低频词被抽中的机会）
-    neg_weights = counts.pow(0.75)
-    neg_weights = (neg_weights / neg_weights.sum().clamp(min=1e-12)).float()
-
-    return (
-        torch.tensor(centers, dtype=torch.int32),
-        torch.tensor(contexts, dtype=torch.int32),
-        neg_weights,
-    )
-
-
-# ==================== 第 3 步：Word2Vec（Skip-gram + 负采样）核心训练 ====================
+# ==================== 核心算法：Word2Vec（Skip-gram + 负采样）训练 ====================
 def train_word2vec(
     centers: torch.Tensor,
     contexts: torch.Tensor,
@@ -276,7 +120,165 @@ def train_word2vec(
     return in_emb, init_emb
 
 
-# ==================== 第 4 步：语义效果评估（余弦相似度 / 最近邻 / 向量类比） ====================
+# ==============================================================================
+# 以下为数据缓存、样本构造与语义评估辅助函数（工程细节，可按需阅读）
+# ==============================================================================
+
+TEST_PAIRS = [
+    ("北京", "上海", "同类（城市）"),
+    ("中国", "日本", "同类（国家）"),
+    ("猫", "狗", "同类（动物）"),
+    ("苹果", "香蕉", "同类（水果）"),
+    ("开心", "高兴", "同义词"),
+    ("学习", "工作", "相关动词"),
+    ("猫", "北京", "跨类（无关）"),
+    ("苹果", "工作", "跨类（无关）"),
+    ("开心", "日本", "跨类（无关）"),
+]
+QUERY_WORDS = ["北京", "中国", "猫", "苹果", "学习", "开心", "电脑"]
+ANALOGIES = [
+    ("北京", "中国", "法国"),
+    ("北京", "中国", "美国"),
+    ("上海", "中国", "法国"),
+    ("上海", "中国", "美国"),
+    ("巴黎", "法国", "中国"),
+    ("纽约", "美国", "法国"),
+    ("巴黎", "法国", "美国"),
+]
+
+
+# -------------------- 辅助 1：语料抽样与二进制张量缓存 --------------------
+def load_or_sample_tokens(
+    dataset_path: Path,
+    tok: BPETokenizer,
+    sample_rate: float = 0.05,
+    seed: int = SEED,
+    resample: bool = False,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """按比例抽样语料并分词，使用 torch.save / torch.load 缓存平铺的二进制张量。
+
+    为什么存成 (tokens, offsets) 两个一维张量，而不是直接存 Python 的 list[list[int]]？
+    - 所有句子首尾相接平铺进连续的 uint16/int32 张量 tokens（词表 <= 65535 时每词仅 2 字节）；
+    - offsets 记录每条句子在 tokens 中的起止下标，第 i 条句子即 tokens[offsets[i] : offsets[i+1]]；
+    - 相比 pickle 序列化上千万个 Python int 对象，torch.load 读取连续二进制张量只需几十毫秒。
+    """
+    rate_tag = f"{sample_rate:g}".replace(".", "p")
+    cache_path = CACHE_DIR / f"sampled_{dataset_path.stem}_r{rate_tag}_s{seed}.pt"
+
+    # 1. 优先命中二进制缓存（weights_only=True 仅加载纯张量数据，安全且极快）
+    if cache_path.exists() and not resample:
+        t0 = perf_counter()
+        cached = torch.load(cache_path, weights_only=True)
+        tokens, offsets = cached["tokens"], cached["offsets"]
+        size_mb = cache_path.stat().st_size / (1024 * 1024)
+        print(
+            f"命中抽样缓存: {cache_path}（{len(offsets) - 1:,} 条文本，"
+            f"{len(tokens):,} tokens，{size_mb:.1f} MB，耗时 {perf_counter() - t0:.2f}s）"
+        )
+        return tokens, offsets
+
+    # 2. 缓存未命中：流式读取 JSONL，按 sample_rate 随机抽样并执行 BPE 编码
+    t0 = perf_counter()
+    rng = Random(seed)
+    token_dtype = torch.uint16 if tok.vocab_size <= 65535 else torch.int32
+    chunks: list[torch.Tensor] = []  # 分块暂存为紧凑张量，降低抽样期内存占用
+    buf: list[int] = []
+    offset_list: list[int] = [0]
+    total_tokens = 0
+
+    with dataset_path.open("rb", buffering=8 * 1024 * 1024) as f:
+        for raw_line in tqdm(f, desc="抽样并分词", unit="行"):
+            if not raw_line.strip() or rng.random() >= sample_rate:
+                continue
+            text = json.loads(raw_line).get("text", "")
+            if not text:
+                continue
+            ids = tok.encode(text)
+            if len(ids) >= 2:  # 至少 2 个 Token 才能构成 (中心词, 上下文词) 对
+                buf.extend(ids)
+                total_tokens += len(ids)
+                offset_list.append(total_tokens)
+                if len(buf) >= 500_000:
+                    chunks.append(torch.tensor(buf, dtype=token_dtype))
+                    buf.clear()
+
+    if buf:
+        chunks.append(torch.tensor(buf, dtype=token_dtype))
+    tokens = torch.cat(chunks) if chunks else torch.empty(0, dtype=token_dtype)
+    offsets = torch.tensor(offset_list, dtype=torch.int64)
+
+    # 3. 写入二进制缓存（先写临时文件再原子替换，防止中断留下残缺文件）
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = cache_path.with_suffix(".pt.tmp")
+    torch.save({"tokens": tokens, "offsets": offsets}, tmp_path)
+    tmp_path.replace(cache_path)
+
+    size_mb = cache_path.stat().st_size / (1024 * 1024)
+    print(
+        f"抽样完成并缓存至: {cache_path}（{len(offsets) - 1:,} 条文本，"
+        f"{len(tokens):,} tokens，{size_mb:.1f} MB，耗时 {perf_counter() - t0:.1f}s）"
+    )
+    return tokens, offsets
+
+
+# -------------------- 辅助 2：构造 Skip-gram 上下文对与负采样分布 --------------------
+def build_skipgram_pairs(
+    tokens: torch.Tensor,
+    offsets: torch.Tensor,
+    vocab_size: int,
+    window: int = WINDOW,
+    subsample_t: float = 1e-4,
+    seed: int = SEED,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """根据抽样 Token 序列构造：
+    1. centers / contexts：所有 (中心词, 真实上下文词) 正样本对；
+    2. neg_weights：按词频的 0.75 次方平滑后的负采样概率分布。
+    """
+    # 1. 向量化统计词频（每个 Token 在抽样语料中出现了多少次）
+    counts = torch.bincount(tokens.to(torch.int64), minlength=vocab_size).double()
+    freqs = counts / counts.sum().clamp(min=1.0)
+
+    # 2. 高频词子采样（Word2Vec 经典技巧）：
+    #    频率越高的停用词（如“的/，/。”）保留概率越低，避免它们淹没实词之间的语义共现。
+    #    公式：P_keep(w) = (sqrt(f(w) / t) + 1) * (t / f(w))
+    keep_prob = torch.where(
+        freqs > 0,
+        (torch.sqrt(freqs / subsample_t) + 1.0) * (subsample_t / freqs),
+        torch.ones_like(freqs),
+    ).clamp(max=1.0).tolist()
+
+    # 3. 在每条句子上滑动窗口，生成 (中心词, 左右 window 内的上下文词) 正样本对
+    rng = Random(seed)
+    all_tokens = tokens.tolist()
+    all_offsets = offsets.tolist()
+    centers: list[int] = []
+    contexts: list[int] = []
+
+    for seq_idx in tqdm(range(len(all_offsets) - 1), desc="构造上下文对", unit="条"):
+        seq = all_tokens[all_offsets[seq_idx] : all_offsets[seq_idx + 1]]
+        # 按 keep_prob 随机丢弃部分超高频词
+        filtered = [tid for tid in seq if rng.random() < keep_prob[tid]]
+        n = len(filtered)
+        for i, center in enumerate(filtered):
+            left = max(0, i - window)
+            right = min(n, i + window + 1)
+            for j in range(left, right):
+                if j != i:
+                    centers.append(center)
+                    contexts.append(filtered[j])
+
+    # 4. 负采样分布：P_neg(w) ∝ count(w)^0.75（0.75 次方适度抬高低频词被抽中的机会）
+    neg_weights = counts.pow(0.75)
+    neg_weights = (neg_weights / neg_weights.sum().clamp(min=1e-12)).float()
+
+    return (
+        torch.tensor(centers, dtype=torch.int32),
+        torch.tensor(contexts, dtype=torch.int32),
+        neg_weights,
+    )
+
+
+# -------------------- 辅助 3：语义效果评估（余弦相似度 / 最近邻 / 向量类比） --------------------
 def token_str(tok: BPETokenizer, tid: int) -> str:
     """将 Token ID 还原为可读文本。"""
     raw = tok.id_to_token[tid]

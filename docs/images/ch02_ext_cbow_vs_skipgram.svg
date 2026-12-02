@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .panel { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1.3; rx: 12; }
+      .title { font: 700 16px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .sec-title { font: 700 14px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .label { font: 600 12.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #1e293b; }
+      .sub { font: 400 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+      .mono { font: 600 11.5px 'JetBrains Mono', 'Consolas', monospace; fill: #1e293b; }
+      .badge { font: 600 11px 'JetBrains Mono', 'Consolas', monospace; fill: #ffffff; }
+      .box-ctx { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.5; rx: 8; }
+      .box-ctr { fill: #fef3c7; stroke: #f59e0b; stroke-width: 1.6; rx: 8; }
+      .box-hid { fill: #eef2ff; stroke: #4f46e5; stroke-width: 1.7; rx: 8; }
+      .box-out { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.6; rx: 8; }
+      .arrow { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+      .arrow-accent { stroke: #4f46e5; stroke-width: 1.6; fill: none; marker-end: url(#arr-indigo); }
+    </style>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#64748b" />
+    </marker>
+    <marker id="arr-indigo" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f46e5" />
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="420" rx="14" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="title" x="28" y="34">Word2Vec 的两种核心训练架构：CBOW vs Skip-gram（示例句：“一只 可爱的 [猫] 趴在 沙发上”）</text>
+
+  <!-- ==================== Left Panel: CBOW ==================== -->
+  <rect class="panel" x="24" y="54" width="454" height="310"/>
+  <text class="sec-title" x="44" y="82">1. CBOW（Continuous Bag-of-Words）</text>
+  <text class="sub" x="44" y="102">用周围上下文词的平均向量，预测中间的中心词</text>
+
+  <!-- CBOW Inputs -->
+  <rect class="box-ctx" x="44" y="124" width="88" height="34"/>
+  <text class="label" x="88" y="146" text-anchor="middle">一只 (w_t-2)</text>
+
+  <rect class="box-ctx" x="44" y="168" width="88" height="34"/>
+  <text class="label" x="88" y="190" text-anchor="middle">可爱的 (w_t-1)</text>
+
+  <rect class="box-ctx" x="44" y="212" width="88" height="34"/>
+  <text class="label" x="88" y="234" text-anchor="middle">趴在 (w_t+1)</text>
+
+  <rect class="box-ctx" x="44" y="256" width="88" height="34"/>
+  <text class="label" x="88" y="278" text-anchor="middle">沙发上 (w_t+2)</text>
+
+  <!-- Arrows Input -> Projection -->
+  <line class="arrow" x1="132" y1="141" x2="188" y2="196"/>
+  <line class="arrow" x1="132" y1="185" x2="188" y2="203"/>
+  <line class="arrow" x1="132" y1="229" x2="188" y2="213"/>
+  <line class="arrow" x1="132" y1="273" x2="188" y2="220"/>
+  <text class="mono" x="158" y="138" text-anchor="middle">W_in</text>
+
+  <!-- CBOW Projection -->
+  <rect class="box-hid" x="192" y="164" width="116" height="86"/>
+  <text class="label" x="250" y="190" text-anchor="middle">隐藏层 (求和/平均)</text>
+  <text class="mono" x="250" y="212" text-anchor="middle">h = mean(u_ctx)</text>
+  <rect x="217" y="223" width="66" height="20" rx="10" fill="#4f46e5"/>
+  <text class="badge" x="250" y="237" text-anchor="middle">dim = D</text>
+
+  <!-- Arrow Projection -> Output -->
+  <line class="arrow-accent" x1="308" y1="207" x2="346" y2="207"/>
+  <text class="mono" x="327" y="196" text-anchor="middle">W_out</text>
+
+  <!-- CBOW Output -->
+  <rect class="box-ctr" x="350" y="176" width="108" height="62"/>
+  <text class="label" x="404" y="201" text-anchor="middle">预测中心词</text>
+  <text class="label" x="404" y="222" text-anchor="middle">猫 (w_t)</text>
+
+  <text class="sub" x="44" y="324">• 特点：训练速度更快，对高频词更平滑</text>
+  <text class="sub" x="44" y="344">• 局限：上下文取平均丢失词序，对低频词不够敏感</text>
+
+  <!-- ==================== Right Panel: Skip-gram ==================== -->
+  <rect class="panel" x="502" y="54" width="454" height="310"/>
+  <text class="sec-title" x="522" y="82">2. Skip-gram（本项目采用）</text>
+  <text class="sub" x="522" y="102">给定中心词，分别预测窗口内的每一个上下文词</text>
+
+  <!-- Skip-gram Input -->
+  <rect class="box-ctr" x="522" y="176" width="96" height="62"/>
+  <text class="label" x="570" y="201" text-anchor="middle">输入中心词</text>
+  <text class="label" x="570" y="222" text-anchor="middle">猫 (w_t)</text>
+
+  <!-- Arrow Input -> Projection -->
+  <line class="arrow" x1="618" y1="207" x2="656" y2="207"/>
+  <text class="mono" x="637" y="196" text-anchor="middle">W_in</text>
+
+  <!-- Skip-gram Projection -->
+  <rect class="box-hid" x="660" y="164" width="114" height="86"/>
+  <text class="label" x="717" y="190" text-anchor="middle">隐藏层 (直接查行)</text>
+  <text class="mono" x="717" y="212" text-anchor="middle">u = in_emb[c]</text>
+  <rect x="684" y="223" width="66" height="20" rx="10" fill="#4f46e5"/>
+  <text class="badge" x="717" y="237" text-anchor="middle">dim = D</text>
+
+  <!-- Arrows Projection -> Outputs -->
+  <line class="arrow-accent" x1="774" y1="192" x2="836" y2="141"/>
+  <line class="arrow-accent" x1="774" y1="202" x2="836" y2="185"/>
+  <line class="arrow-accent" x1="774" y1="212" x2="836" y2="229"/>
+  <line class="arrow-accent" x1="774" y1="222" x2="836" y2="273"/>
+  <text class="mono" x="805" y="138" text-anchor="middle">W_out</text>
+
+  <!-- Skip-gram Outputs -->
+  <rect class="box-out" x="840" y="124" width="96" height="34"/>
+  <text class="label" x="888" y="146" text-anchor="middle">一只 (w_t-2)</text>
+
+  <rect class="box-out" x="840" y="168" width="96" height="34"/>
+  <text class="label" x="888" y="190" text-anchor="middle">可爱的 (w_t-1)</text>
+
+  <rect class="box-out" x="840" y="212" width="96" height="34"/>
+  <text class="label" x="888" y="234" text-anchor="middle">趴在 (w_t+1)</text>
+
+  <rect class="box-out" x="840" y="256" width="96" height="34"/>
+  <text class="label" x="888" y="278" text-anchor="middle">沙发上 (w_t+2)</text>
+
+  <text class="sub" x="522" y="324">• 特点：每个词构造多条正样本对，低频词语义更扎实</text>
+  <text class="sub" x="522" y="344">• 实现：配合负采样（SGNS）后，计算极其轻量高效</text>
+
+  <!-- Bottom note -->
+  <rect x="24" y="376" width="932" height="30" rx="8" fill="#f1f5f9"/>
+  <text class="sub" x="490" y="396" text-anchor="middle">
+    共同本质：两者都是“无隐藏激活函数的两层线性网络”，W_in (V×D) 与 W_out (V×D) 就是代码里的 in_emb 与 out_emb
+  </text>
+</svg>

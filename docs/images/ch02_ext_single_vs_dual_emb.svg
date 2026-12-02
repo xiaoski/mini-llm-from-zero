@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 410" width="980" height="410">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .panel { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1.3; rx: 12; }
+      .title { font: 700 16px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .sec-title { font: 700 14px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #0f172a; }
+      .label { font: 600 12.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #1e293b; }
+      .sub { font: 400 11.5px 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif; fill: #475569; }
+      .mono { font: 600 11.5px 'JetBrains Mono', 'Consolas', monospace; fill: #334155; }
+      .cluster-mix { fill: #fef2f2; stroke: #f87171; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .cluster-noun { fill: #eef2ff; stroke: #6366f1; stroke-width: 1.6; stroke-dasharray: 5 4; }
+      .cluster-ctx { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .dot-noun { fill: #4f46e5; }
+      .dot-adj { fill: #f59e0b; }
+      .dot-verb { fill: #10b981; }
+      .dot-target { fill: #059669; }
+      .pull { stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 3 3; fill: none; marker-end: url(#arr); }
+      .pull-strong { stroke: #4f46e5; stroke-width: 1.6; fill: none; marker-end: url(#arr-indigo); }
+    </style>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#94a3b8" />
+    </marker>
+    <marker id="arr-indigo" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f46e5" />
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="980" height="410" rx="14" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text class="title" x="28" y="34">为什么用两张表？单表共享 vs 双表解耦的语义空间对比</text>
+
+  <!-- ==================== Left Panel: Single Table ==================== -->
+  <rect class="panel" x="24" y="54" width="446" height="306"/>
+  <text class="sec-title" x="44" y="82">只用一张表 W（也能训，但容易揉成一团）</text>
+  <text class="sub" x="44" y="102">正样本直接把“猫”和“可爱的 / 睡觉”拉向同一个点</text>
+
+  <!-- Mixed Cluster -->
+  <ellipse class="cluster-mix" cx="246" cy="212" rx="164" ry="86"/>
+  <text class="sub" x="246" y="146" text-anchor="middle" fill="#b91c1c">名词、形容词、动词全挤在一起</text>
+
+  <!-- Nodes in mixed cluster -->
+  <circle class="dot-noun" cx="176" cy="196" r="7"/>
+  <text class="label" x="176" y="182" text-anchor="middle">猫</text>
+
+  <circle class="dot-noun" cx="192" cy="252" r="7"/>
+  <text class="label" x="192" y="274" text-anchor="middle">狗</text>
+
+  <circle class="dot-adj" cx="272" cy="204" r="7"/>
+  <text class="label" x="272" y="189" text-anchor="middle">可爱的</text>
+
+  <circle class="dot-verb" cx="318" cy="248" r="7"/>
+  <text class="label" x="318" y="270" text-anchor="middle">睡觉</text>
+
+  <!-- Mutual pull lines -->
+  <line class="pull" x1="184" y1="197" x2="262" y2="203"/>
+  <line class="pull" x1="199" y1="247" x2="264" y2="210"/>
+  <line class="pull" x1="184" y1="201" x2="309" y2="244"/>
+  <line class="pull" x1="200" y1="252" x2="308" y2="249"/>
+
+  <text class="sub" x="44" y="324">• 问题：“一阶搭配词”（猫-可爱的）和“二阶同类词”（猫-狗）混在一起</text>
+  <text class="sub" x="44" y="344">• 局限：W·Wᵀ 永远半正定，拟合真实共现矩阵表达力受限</text>
+
+  <!-- ==================== Right Panel: Dual Tables ==================== -->
+  <rect class="panel" x="494" y="54" width="462" height="306"/>
+  <text class="sec-title" x="514" y="82">拆成两张表：in_emb + out_emb（Word2Vec 标准做法）</text>
+  <text class="sub" x="514" y="102">“猫”和“狗”共用同一批上下文靶子，在 in_emb 里聚成纯同类簇</text>
+
+  <!-- Left sub-space: in_emb -->
+  <rect x="512" y="118" width="194" height="184" rx="10" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.3"/>
+  <text class="mono" x="609" y="138" text-anchor="middle">in_emb（最终保留的词向量）</text>
+
+  <ellipse class="cluster-noun" cx="596" cy="206" rx="64" ry="48"/>
+  <text class="sub" x="596" y="176" text-anchor="middle" fill="#4338ca">同类词簇</text>
+
+  <circle class="dot-noun" cx="570" cy="202" r="7"/>
+  <text class="label" x="556" y="206" text-anchor="end">猫</text>
+
+  <circle class="dot-noun" cx="586" cy="232" r="7"/>
+  <text class="label" x="572" y="236" text-anchor="end">狗</text>
+
+  <circle class="dot-noun" cx="628" cy="212" r="7"/>
+  <text class="label" x="628" y="232" text-anchor="middle">兔子</text>
+
+  <!-- Separate word in in_emb -->
+  <circle class="dot-adj" cx="662" cy="278" r="6"/>
+  <text class="sub" x="648" y="282" text-anchor="end">可爱的 (另一片区)</text>
+
+  <!-- Right sub-space: out_emb -->
+  <rect x="752" y="118" width="186" height="184" rx="10" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.3"/>
+  <text class="mono" x="845" y="138" text-anchor="middle">out_emb（上下文靶子）</text>
+
+  <ellipse class="cluster-ctx" cx="845" cy="214" rx="68" ry="54"/>
+  <circle class="dot-target" cx="826" cy="192" r="7"/>
+  <text class="label" x="840" y="196">可爱的</text>
+
+  <circle class="dot-target" cx="826" cy="236" r="7"/>
+  <text class="label" x="840" y="240">睡觉</text>
+
+  <!-- Arrows from in_emb nouns to out_emb targets -->
+  <line class="pull-strong" x1="578" y1="201" x2="816" y2="192"/>
+  <line class="pull-strong" x1="594" y1="230" x2="816" y2="196"/>
+  <line class="pull-strong" x1="578" y1="205" x2="816" y2="234"/>
+  <line class="pull-strong" x1="594" y1="233" x2="816" y2="237"/>
+
+  <text class="sub" x="514" y="324">• 收益：in_emb 专注聚集“可互换的同类词”，检索与类比更干净</text>
+  <text class="sub" x="514" y="344">• 表达力：U·Vᵀ 可拟合任意实矩阵，突破半正定限制</text>
+
+  <!-- Bottom legend -->
+  <rect x="24" y="370" width="932" height="28" rx="8" fill="#f1f5f9"/>
+  <text class="sub" x="490" y="389" text-anchor="middle">
+    通俗类比：单表像把“人和他常去的地点”拴在同一个屋里；双表则让“常去同一批地点的人”自然站成一排
+  </text>
+</svg>
