@@ -39,6 +39,8 @@ ids：[2, 6, 0, 7, 7]
 
 实际应用时，词表的长度是有限的，而新词、拼写变化等一直会出现，所以按词切分时不可避免地会遇到大量的OOV问题。实际上目前的LLM，都采用了更基本更细粒度的元素作为切分单位。
 
+![词级分词器（Word-Level Tokenizer）原理](./images/ch01_word_tokenizer.png)
+
 ## 基于字符的Tokenizer
 
 按字符切分是一个很容易想到的切分方式。字符级 Tokenizer 每次取一个字符，比如词表里有「火」和「车」，即使训练语料里从没出现过「火车」，也能用这两个字符表示。用字符代替词，未见过的词仍有机会完整编码，只有组成它的字符也不在词表里时，才会用到 `<unk>`。
@@ -63,6 +65,8 @@ ids：[2, 6, 0, 7, 7]
 之所以额外预留 4 个 `<|reserved_*|>` 槽位，是因为模型一旦开始预训练，`Embedding` 和输出头的词表维度就固定了。提前留好槽位，后续阶段需要新增控制标记时可以直接复用已有 ID，无需扩容词表或修改权重形状。
 
 另外，在 `encode` 中默认关闭特殊 Token 解析（`allow_special=False`）：普通用户输入里即使出现字面量 `<|im_end|>`，也会按普通文本编码，避免触发控制语义（防特殊 Token 注入）；只有在构造对话模板或工具调用序列时，才显式传入 `allow_special=True`，将特殊标记原子化映射为单个 Token ID。
+
+![字符级分词器（CharTokenizer）词表结构与编码流程](./images/ch01_char_tokenizer.png)
 
 下面实现一个简单的字符级 Tokenizer。先统计语料中每个字符出现的次数，再给达到 `min_freq` 的字符编号。
 
@@ -225,6 +229,8 @@ if __name__ == "__main__":
 
 这里让字节值直接等于 Token ID，16 个特殊 Token（与字符级相同，含基础控制、对话、思考链、工具调用和预留槽位）从 256 开始编号，基础词表共 272 项。普通文本编码时直接用 `list(text.encode("utf-8"))`，遇到 `allow_special=True` 时先按特殊 Token 切分再分别编码；解码时普通字节序列可以直接用 `bytes(ids)` 转回去，遇到特殊 Token 则先把前面累积的字节解码，再处理标记。
 
+![字节级分词器（ByteTokenizer）UTF-8 编码与还原](./images/ch01_byte_tokenizer.png)
+
 ```python
 class ByteTokenizer:
     """UTF-8 字节直接作为 Token ID，特殊 Token 从 256 开始。"""
@@ -375,6 +381,8 @@ BPE（Byte Pair Encoding）从原有字节词表出发，每一轮找出出现�
 | 第 2 轮 | `(x, x)`，出现 1 次，使用y表示xx | `[y]`          | `[x]`    |
 
 第一轮扫描token后，发现`a`和`b`经常一起出现，合并后使用`x`表示，两条文本表示为`[x, x]` 和`[x]`。第二轮扫描，发现`x`和`x`经常在一起出现，合并后采用`y`表示，原始的两条文本表示为`[y]` 和`[x]`。这样操作后，词表长度增加了2, 但是两条文本的token长度从6降低到2。
+
+![BPE（Byte Pair Encoding）训练与编码全流程](./images/ch01_bpe_algorithm.png)
 
 下面的 `SimpleBPETokenizer` 继承上一节的 `ByteTokenizer`，沿用它的基础词表和解码方法。从项目根目录启动 Python，就可以依次运行下面两段代码。
 
